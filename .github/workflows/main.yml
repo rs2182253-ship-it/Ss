@@ -1,0 +1,62 @@
+name: Build Jarvis APK - Nuclear Bypass
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Force Anonymous Installation
+        # Ye environment variable kisi bhi token ko bypass kar dega
+        env:
+          NPM_CONFIG_USERCONFIG: /dev/null
+        run: |
+          # 1. Purani ya hidden config files ka safaya
+          rm -rf node_modules package-lock.json .npmrc
+          
+          # 2. Public Registry force karna
+          npm config set registry https://registry.npmjs.org/
+          
+          # 3. Anonymous install bina kisi auth check ke
+          npm install --no-package-lock --no-audit --no-fund
+          
+          # 4. Capacitor Core aur Biometric ki direct installation
+          npm install @capacitor/core@6.0.0 @capacitor/android@6.0.0 @capacitor/cli@6.0.0 --save
+          npm install @capacitor-community/native-biometric@6.0.0 --save
+
+      - name: Build Web Assets
+        run: |
+          mkdir -p www
+          cp index.html www/
+
+      - name: Capacitor Sync
+        run: |
+          npx cap sync android
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Build Final APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-STI-L16-Bypass-Final
+          path: android/app/build/outputs/apk/debug/app-debug.apk
